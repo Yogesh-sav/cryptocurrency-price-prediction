@@ -1,0 +1,50 @@
+# Secrets and local environment
+.env
+.airflow_env
+*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+venv/
+.venv/
+env/
+
+# Runtime outputs
+logs/
+mlruns/
+models/*
+!models/.gitkeep
+*.log
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated data
+data/staging/
+data/processed/
+data/interim/
+data/features/
+
+# Model artifacts
+*.joblib
+*.pkl
+*.h5
+*.keras
+*.onnx
+
+# Docker and Airflow local state
+docker/volumes/
+airflow_home/
+.airflow/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

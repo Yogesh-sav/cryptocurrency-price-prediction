@@ -1,0 +1,83 @@
+groups:
+  - name: mlops_alerts
+    interval: 30s
+    rules:
+      # Data freshness alerts
+      - alert: DataStaleness
+        expr: 'data_age_hours > 24'
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Data is stale ({{ $value }} hours old)"
+          description: "No data updates for more than 24 hours"
+
+      # Data quality alerts
+      - alert: DataQualityDegraded
+        expr: 'data_completeness < 95'
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Data completeness: {{ $value }}%"
+          description: "Data completeness below 95% threshold"
+
+      # API performance alerts
+      - alert: HighAPILatency
+        expr: 'histogram_quantile(0.95, prediction_latency_seconds) > 0.5'
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API latency p95: {{ $value | humanizeDuration }}"
+          description: "API prediction latency exceeds 500ms"
+
+      # API error rate alerts
+      - alert: HighErrorRate
+        expr: 'rate(prediction_errors_total[5m]) > 0.05'
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Error rate: {{ $value | humanizePercentage }}"
+          description: "Prediction error rate exceeds 5%"
+
+      # Model performance alerts
+      - alert: ModelMAEDegraded
+        expr: 'ml_mae > baseline_mae * 1.05'
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Model MAE increased: {{ $value }}"
+          description: "Model MAE increased more than 5% from baseline"
+
+      # System resource alerts
+      - alert: HighCPUUsage
+        expr: 'process_cpu_seconds_total > 80'
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU usage: {{ $value }}%"
+          description: "CPU usage exceeds 80%"
+
+      # Active prediction requests
+      - alert: HighActiveRequests
+        expr: 'active_requests > 100'
+        for: 2m
+        labels:
+          severity: info
+        annotations:
+          summary: "Active requests: {{ $value }}"
+          description: "More than 100 concurrent prediction requests"
+
+      # Model loading failures
+      - alert: ModelLoadFailure
+        expr: 'model_load_failures_total > 0'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Model loading failed"
+          description: "Models failed to load: {{ $value }} failures"
