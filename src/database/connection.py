@@ -36,9 +36,15 @@ engine = create_engine(
 )
 
 # Configure connection pool event handlers
-@event.listens_for(pool.Pool, "connect")
+@event.listens_for(engine, "connect")
 def set_timezone(dbapi_conn, connection_record):
-    """Set timezone to UTC for ColumnStore consistency."""
+    """Set timezone and strict SQL mode only for the project MariaDB engine.
+
+    This listener must be attached to the project MariaDB engine only.
+    Do not attach it globally to sqlalchemy.pool.Pool because Airflow uses
+    PostgreSQL for metadata, and PostgreSQL does not support MariaDB commands
+    such as SET SESSION time_zone or SET SESSION sql_mode.
+    """
     cursor = dbapi_conn.cursor()
     cursor.execute("SET SESSION time_zone = '+00:00'")
     cursor.execute("SET SESSION sql_mode = 'STRICT_TRANS_TABLES'")

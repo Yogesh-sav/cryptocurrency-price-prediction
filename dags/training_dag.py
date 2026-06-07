@@ -1,6 +1,11 @@
-"""
-Airflow DAG for cryptocurrency ML model training pipeline.
-Trains all configured models for the selected 10 coins with MLflow tracking.
+"""Airflow DAG for core cryptocurrency ML model training.
+
+This DAG trains only the final production-ready tabular models:
+1. Linear Regression
+2. Random Forest
+3. XGBoost
+
+It does not run ARIMA or LSTM because those are optional experimental models.
 """
 
 import logging
@@ -19,21 +24,21 @@ os.chdir(PROJECT_ROOT)
 
 logger = logging.getLogger(__name__)
 
-def train_all_models_task(**context):
-    """Task to train all ML models."""
-    from src.training.train_all_models import TrainingOrchestrator
 
-    logger.info("Starting training orchestration...")
+def train_core_models_task(**context):
+    """Train Linear Regression, Random Forest, and XGBoost for the selected 10 coins."""
+    from src.training.train_core_models import main
 
-    orchestrator = TrainingOrchestrator()
-    results = orchestrator.train_all()
+    logger.info("Starting core model training...")
+    result = main()
 
-    logger.info("Training orchestration complete")
-    if not results.get("coins_trained"):
-        raise RuntimeError("No models were trained")
-    return results
+    if not result:
+        raise RuntimeError("Core model training failed")
 
-# Default DAG arguments
+    logger.info("Core model training completed successfully")
+    return result
+
+
 default_args = {
     "owner": "mlops",
     "depends_on_past": False,
@@ -44,19 +49,18 @@ default_args = {
     "retry_delay": timedelta(minutes=5),
 }
 
-# Define DAG
+
 with DAG(
     "training_pipeline",
     default_args=default_args,
-    description="Train all cryptocurrency prediction models",
+    description="Train Linear Regression, Random Forest, and XGBoost models",
     schedule=None,
     catchup=False,
-    tags=["mlops", "training"],
+    tags=["mlops", "training", "core-models"],
 ) as dag:
-
     train_task = PythonOperator(
-        task_id="train_all_models",
-        python_callable=train_all_models_task,
+        task_id="train_core_models",
+        python_callable=train_core_models_task,
         pool="default_pool",
         pool_slots=1,
     )

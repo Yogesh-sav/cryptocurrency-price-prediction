@@ -46,8 +46,9 @@ def calculate_feature_stats_task(**context):
                         STD(daily_return) as std_return,
                         AVG(volatility_30) as avg_volatility,
                         COUNT(DISTINCT coin_id) as coin_count
-                    FROM crypto_mlops.fact_crypto_prices
-                    WHERE time_id >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+                    FROM crypto_mlops.fact_crypto_prices f
+                    JOIN crypto_mlops.dim_time t ON f.time_id = t.time_id
+                    WHERE t.full_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
                 """)
             ).fetchone()
 

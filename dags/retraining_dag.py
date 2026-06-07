@@ -1,14 +1,20 @@
-"""
-Airflow DAG for automatic model retraining every 15 days.
-Evaluates new models and promotes if metrics improve >2%.
+"""Airflow DAG for automatic retraining every 15 days.
+
+Pipeline:
+1. Load historical selected CSV data
+2. Fetch recent Coinbase API data
+3. Process and engineer features
+4. Load warehouse fact table
+5. Retrain core ML models
 """
 
-from airflow import DAG
-from airflow.operators.python import PythonOperator
-from datetime import datetime, timedelta
 import logging
 import os
 import sys
+from datetime import datetime, timedelta
+
+from airflow import DAG
+from airflow.operators.python import PythonOperator
 
 PROJECT_ROOT = os.getenv("PROJECT_ROOT", "/home/airflow")
 if PROJECT_ROOT not in sys.path:
@@ -16,64 +22,63 @@ if PROJECT_ROOT not in sys.path:
 
 os.chdir(PROJECT_ROOT)
 
-
 logger = logging.getLogger(__name__)
 
-def retrain_models_task(**context):
-    """Task to retrain models and evaluate for promotion."""
-    from src.pipeline.etl_orchestrator import ETLPipeline
-    from src.training.train_all_models import TrainingOrchestrator
-    from src.training.retraining import RetrainingOrchestrator
 
-    logger.info("Starting automated ETL before retraining...")
-    etl_success = ETLPipeline().run()
-    if not etl_success:
-        raise RuntimeError("ETL failed before retraining")
+def run_final_retraining_pipeline(**context):
+    """Run ETL and retrain the final core models."""
+    from src.ingestion.load_crypto_csvs import main as load_csv_main
+    from src.ingestion.fetch_coinbase_api import main as coinbase_main
+    from src.processing.process_crypto_data import main as processing_main
+    from src.database.load_processed_to_mariadb import main as warehouse_main
+    from src.training.train_core_models import main as train_core_main
 
-    logger.info("Starting automated model retraining...")
+    logger.info("Step 1: Loading selected CSV data")
+    if not load_csv_main():
+        raise RuntimeError("CSV ingestion failed")
 
-    # Step 1: Train all configured models
-    training_orchestrator = TrainingOrchestrator()
-    training_results = training_orchestrator.train_all()
+    logger.info("Step 2: Fetching recent Coinbase API data")
+    if not coinbase_main():
+        raise RuntimeError("Coinbase API ingestion failed")
 
-    logger.info("Model training complete. Starting evaluation and promotion...")
+    logger.info("Step 3: Processing features")
+    if not processing_main():
+        raise RuntimeError("Feature processing failed")
 
-    # Step 2: Evaluate and promote models with 2% improvement threshold
-    retraining_orchestrator = RetrainingOrchestrator(improvement_threshold=0.02)
-    promotion_results = retraining_orchestrator.evaluate_and_promote_all(training_results)
+    logger.info("Step 4: Loading warehouse fact table")
+    if not warehouse_main():
+        raise RuntimeError("Warehouse loading failed")
 
-    logger.info("\nRetraining orchestration complete")
-    logger.info(f"Results: {promotion_results}")
+    logger.info("Step 5: Training core models")
+    if not train_core_main():
+        raise RuntimeError("Core model retraining failed")
 
-    return {
-        "training_results": training_results,
-        "promotion_results": promotion_results,
-    }
+    logger.info("Final retraining pipeline completed successfully")
+    return True
 
-# Default DAG arguments
+
 default_args = {
     "owner": "mlops",
     "depends_on_past": False,
     "start_date": datetime(2026, 6, 1),
-    "email_on_failure": True,
+    "email_on_failure": False,
     "email_on_retry": False,
     "retries": 1,
     "retry_delay": timedelta(minutes=5),
 }
 
-# Define DAG - runs every 15 days
+
 with DAG(
     "retraining_pipeline",
     default_args=default_args,
-    description="Retrain models every 15 days with automatic promotion",
-    schedule=timedelta(days=15),
+    description="Run final ETL and core model retraining every 15 days",
+    schedule="0 0 */15 * *",
     catchup=False,
-    tags=["mlops", "retraining"],
+    tags=["mlops", "retraining", "15-days"],
 ) as dag:
-
     retrain_task = PythonOperator(
-        task_id="retrain_and_promote",
-        python_callable=retrain_models_task,
+        task_id="run_final_retraining_pipeline",
+        python_callable=run_final_retraining_pipeline,
         pool="default_pool",
         pool_slots=1,
     )

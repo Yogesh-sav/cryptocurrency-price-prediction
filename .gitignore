@@ -1,50 +1,72 @@
-# Secrets and local environment
-.env
-.airflow_env
-*.local
-
 # Python
 __pycache__/
 *.py[cod]
 *.pyo
+*.pyd
 .pytest_cache/
 .mypy_cache/
-.ruff_cache/
 .ipynb_checkpoints/
+
+# Virtual environments
 venv/
 .venv/
 env/
+ENV/
 
-# Runtime outputs
+# Environment files
+.env
+.env.*
+!.env.example
+.airflow_env
+
+# Logs
 logs/
-mlruns/
-models/*
-!models/.gitkeep
 *.log
-*.db
-*.sqlite
-*.sqlite3
 
 # Generated data
-data/staging/
+data/staging/*
+!data/staging/.gitkeep
 data/processed/
 data/interim/
-data/features/
+data/external/
+
+# Keep raw selected CSV files
+!data/raw/
+!data/raw/*.csv
 
 # Model artifacts
-*.joblib
-*.pkl
-*.h5
-*.keras
-*.onnx
+models/*.joblib
+models/*.pkl
+models/*.h5
+models/*.keras
+models/*.onnx
+!models/.gitkeep
 
-# Docker and Airflow local state
+# MLflow local artifacts
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Airflow local files
+airflow.db
+airflow-webserver.pid
+standalone_admin_password.txt
+
+# Docker / database volumes
 docker/volumes/
-airflow_home/
-.airflow/
+volumes/
+*.sqlite
+*.sqlite3
 
 # OS/editor files
 .DS_Store
 Thumbs.db
-.idea/
 .vscode/
+.idea/
+
+# Temporary backups
+*.bak
+*.backup
+*.before_*
+*_backup/
+*backup*/
